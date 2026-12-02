@@ -7,33 +7,27 @@ class OmdbServices {
   final String apiKey = 'd4ef1d3e';
 
   Future<List<Filme>> buscarfilmes(String nomeFilme) async {
+
     List<Filme> listaFilmes = [];
 
-    final uri = Uri.https(
-      'www.omdbapi.com',
-      '/',
-      {'apikey': apiKey, 's': nomeFilme},
-    );
+    final urlBusca = 'http://www.omdbapi.com/?s=$nomeFilme&apikey=$apiKey';
 
     final client = HttpClient();
-    try {
-      final request = await client.getUrl(uri);
-      final response = await request.close();
+    final responseBusca = await (await client.getUrl(Uri.parse(urlBusca))).close();
 
-      if (response.statusCode == HttpStatus.ok) {
-        final body = await response.transform(utf8.decoder).join();
-        final data = jsonDecode(body) as Map<String, dynamic>;
-        final search = data['Search'] as List<dynamic>?;
+    final dadosBusca = jsonDecode(await utf8.decoder.bind(responseBusca).join());
 
-        if (search != null) {
-          for (final item in search) {
-            final filme = item as Map<String, dynamic>;
-            listaFilmes.add(Filme.fromJson(filme));
-          }
-        }
+    if (dadosBusca['Search'] != null) {
+
+      for (var item in dadosBusca['Search']) {
+
+        final imdbID = item['imdbID'];
+        final urlDetalhes = 'http://www.omdbapi.com/?i=$imdbID&plot=short&apikey=$apiKey';
+        final responseDetalhes = await (await client.getUrl(Uri.parse(urlDetalhes))).close();
+        final dadosDetalhes = json.decode(await utf8.decoder.bind(responseDetalhes).join());
+        final filme = Filme.fromJson(dadosDetalhes);
+        listaFilmes.add(filme);
       }
-    } finally {
-      client.close();
     }
 
     return listaFilmes;
